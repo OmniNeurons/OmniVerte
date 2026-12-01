@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.1.40] - 2026-12-01
+
+### Fixed
+- Dictation (F9) no longer drops the last word when you stop right as you
+  finish speaking: it keeps listening for 0.3 s after the key press before
+  it closes the take. You no longer have to pause before pressing stop.
+
+### Changed
+- Glossary: the IT profession pack is gone. The recogniser already writes
+  development vocabulary correctly (commit, deploy, Kubernetes, merge
+  request…), and a list of it only pulled similar-sounding words toward
+  itself. The Russian packs also drop everyday words the recogniser knows
+  on its own (МРТ, УЗИ, ИНН, НДС, CRM, KPI and others). Terms you already
+  imported stay in your glossary — remove them in Settings → Glossary if
+  they get in the way.
+- The log now records, for every dictation, how long each step took
+  (connecting, sending audio, the server's answer), so a slow take can be
+  traced to the network or to the provider.
+
 ## [1.1.39] - 2026-11-18
 
 ### Added
