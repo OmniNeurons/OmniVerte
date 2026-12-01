@@ -104,7 +104,10 @@ reviewing and re-processing what you dictated.
 
 - **Main window** (Qt + Fluent, light/dark theme): side-by-side *Latest
   transcription* and *AI result* cards, a translate pill, the rewrite buttons,
-  and a session **Activity Feed** (in-memory history of the session).
+  and an **Activity Feed** of the latest 20 results. Its search button opens
+  the full history: text search, type and period filters, and a per-day
+  volume chart (Pro; on Free the window shows the current session with the
+  filters locked).
 
 - **Multilingual UI.** The whole interface — main window, settings, onboarding,
   *and* the (non-Qt) tray menu — is translated into all **8 supported
@@ -232,6 +235,10 @@ straight into the tray.
   (via [`keyring`](https://github.com/jaraco/keyring), DPAPI-protected) under
   the service name `OmniVerte` — **never** written to a file in the repo.
 - **Logs** go to `%APPDATA%\OmniVerte\OmniVerte.log`.
+- **History** (Pro) is stored in `%APPDATA%\OmniVerte\history.db`, each
+  entry's text encrypted with AES-GCM; the key lives in the Credential
+  Manager. It never leaves your machine. Retention and "Clear history" are
+  in **Settings → History**; on Free history stays in memory.
 - **Audio** is buffered to short-lived WAV files in your OS temp directory while
   transcribing, then overwritten on the next take. With a cloud backend, that
   audio is sent to OpenAI/Groq/Gemini for transcription; with the local backend
@@ -261,7 +268,7 @@ It works on three independently-toggleable layers, all fed from one list:
    form in dictation.
 
 Edit it in **Settings → Glossary**. One-click **profession packs** (Legal,
-Medical, IT, Finance, Sales — in every UI language) seed domain vocabulary into
+Medical, Finance, Sales — in every UI language) seed domain vocabulary into
 the editors, where they become ordinary lines you can trim or extend. CJK terms
 (Chinese/Japanese) are matched correctly, without spurious word boundaries.
 
@@ -289,7 +296,10 @@ to **Pro**:
 
 - The **corporate glossary** and its profession packs (Free gets a 5-term taste).
 - **Authoring** custom rewrite styles (Free uses the bundled templates).
-- **Unlimited** saved style presets and session history (Free keeps the last 10).
+- **Unlimited** saved style presets.
+- **History kept between sessions** — encrypted on your computer, 30 days by
+  default, up to a year — with search and filters. Free keeps the last 15
+  entries of the current session only.
 - Signed updates and priority support.
 
 Entitlement is **capability-based and fail-closed**: the app reads it once at
@@ -369,6 +379,7 @@ services/
   elevenlabs_realtime.py  # live recognition: ElevenLabs Scribe v2 Realtime (WebSocket)
   gemini_transcribe.py    # Gemini batch transcription backend
   glossary.py             # corporate glossary: ASR bias, LLM block, fuzzy replace
+  history_store.py        # encrypted SQLite history (Pro), no Qt
   audio_prep.py           # light audio prep + input-device helpers
   api_errors.py           # provider errors -> user-facing toasts
   config_store.py         # settings (config.env) + secrets (keyring) + migrations
@@ -382,8 +393,10 @@ ui/
   main_window.py          # Fluent main window
   settings_window.py      # settings / onboarding window
   settings_pages/         # individual settings pages (General, Transcription,
-                          #   Languages, Glossary, Custom style, License, About)
-  history_manager.py      # in-memory session history
+                          #   Languages, Glossary, Custom style, History,
+                          #   License, About)
+  history_manager.py      # history facade: Free in memory, Pro on disk
+  history_dialog.py       # history window: search, filters, volume chart
   rec_indicator.py        # floating live-mic pill / status indicator
   taskbar_overlay.py      # Win32 taskbar overlay icon
   style.py                # theme palettes + QSS
