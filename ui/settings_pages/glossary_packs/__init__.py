@@ -39,7 +39,7 @@ to ``PRIMARY_LANGUAGE``). A Russian lawyer needs "исковое заявлен�
 thing a glossary could do, since the whole feature exists to make the app write
 *the user's* words. The pick is explicit rather than derived silently from the
 language setting, because dictation language and professional vocabulary
-genuinely diverge — Russian developers work in Russian and write "merge request".
+genuinely diverge — a Russian analyst works in Russian and writes "EBITDA".
 
 Three language axes meet on this card, and keeping them apart is the whole
 subtlety of the feature:
@@ -69,7 +69,7 @@ Replacements
 Sparse by design, and their job differs per locale:
 
   * Bridge borrowed jargon a speaker *pronounces* in their language but *writes*
-    in Latin ("мёрж реквест" -> "merge request"). Layer C's fuzzy matcher cannot
+    in Latin ("эбитда" -> "EBITDA"). Layer C's fuzzy matcher cannot
     cross scripts, so only an explicit entry gets there.
   * Normalize case and hyphenation the recogniser writes inconsistently
     ("экг" -> "ЭКГ", "форс мажор" -> "форс-мажор", "iva" -> "IVA").

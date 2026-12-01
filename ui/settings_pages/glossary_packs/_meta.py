@@ -3,7 +3,7 @@
 """Pack identity and chrome, in button order.
 
 Separated from the content so adding a locale never touches this file, and so
-the five packs' identities are visible in one screen instead of scattered across
+the packs' identities are visible in one screen instead of scattered across
 eight locale modules.
 
 Chrome is a pair of **catalog keys**, not text: a pack's name and hint are UI
@@ -42,10 +42,6 @@ PACK_META: tuple[PackMeta, ...] = (
     PackMeta(
         "medical", "🩺",
         "glossary.packs.medical.name", "glossary.packs.medical.hint",
-    ),
-    PackMeta(
-        "it", "💻",
-        "glossary.packs.it.name", "glossary.packs.it.hint",
     ),
     PackMeta(
         "finance", "📊",

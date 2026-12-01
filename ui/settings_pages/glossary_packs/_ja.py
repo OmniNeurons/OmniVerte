@@ -61,29 +61,6 @@ PACKS: dict[str, PackContent] = {
             ("mri", "MRI"),
         ],
     ),
-    "it": PackContent(
-        # Japanese developers speak Japanese and write tool names in Latin,
-        # while the process vocabulary is katakana — the same split as every
-        # other IT pack, just with a third script involved.
-        # Only what speech recognition genuinely gets wrong: jargon, Latin tool
-        # names, rare terms. Everyday words of the profession (branch, release,
-        # task, database) are left out — the recognizer already knows them, and
-        # every term spends a slot of a capped bias list (ElevenLabs: 50).
-        terms=[
-            # 音声認識が誤りやすい業界用語
-            "デグレ", "冪等", "カナリアリリース", "シャーディング",
-            # ラテン文字で書くツールとプロセス
-            "merge request", "pull request", "Kubernetes", "Docker",
-            "PostgreSQL", "Redis", "Kafka", "nginx", "Git", "GitLab",
-            "CI/CD", "API",
-        ],
-        replacements=[
-            ("k8s", "Kubernetes"),
-            ("kubernetes", "Kubernetes"),
-            ("postgres", "PostgreSQL"),
-            ("ci cd", "CI/CD"),
-        ],
-    ),
     "finance": PackContent(
         terms=[
             # 会計

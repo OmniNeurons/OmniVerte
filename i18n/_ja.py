@@ -300,7 +300,7 @@ STRINGS: dict[str, str] = {
     "glossary.packs.hint": (
         "厳選された用語セットで、認識エンジンが最初から分野の専門用語を正しく"
         "扱えるようにします — その分野が既定で取り違える単語、略語、表記です"
-        "(先取特権、不可抗力、既往歴、心電図、merge request、冪等)。パックを"
+        "(先取特権、不可抗力、既往歴、心電図)。パックを"
         "クリックすると用語が下の用語集にコピーされ、自分で入力した内容と同じ"
         "ように編集できます。Pro機能です。"
     ),
@@ -331,8 +331,6 @@ STRINGS: dict[str, str] = {
     "glossary.packs.legal.hint": "訴訟、契約、会社法の語彙。",
     "glossary.packs.medical.name": "医療",
     "glossary.packs.medical.hint": "診療記録、診断名、一般的な略語。",
-    "glossary.packs.it.name": "IT・ソフトウェア",
-    "glossary.packs.it.hint": "開発、DevOps、コードレビューの語彙。",
     "glossary.packs.finance.name": "金融・会計",
     "glossary.packs.finance.hint": "報告、評価、取引の語彙。",
     "glossary.packs.sales.name": "営業・CRM",

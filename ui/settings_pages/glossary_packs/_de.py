@@ -58,27 +58,6 @@ PACKS: dict[str, PackContent] = {
             ("mrt", "MRT"),
         ],
     ),
-    "it": PackContent(
-        # German developers speak German and write tool and process names in
-        # Latin — the same split as the other IT packs.
-        # Only what speech recognition genuinely gets wrong: jargon, Latin tool
-        # names, rare terms. Everyday words of the profession (branch, release,
-        # task, database) are left out — the recognizer already knows them, and
-        # every term spends a slot of a capped bias list (ElevenLabs: 50).
-        terms=[
-            # Fachjargon, den die Spracherkennung leicht verfehlt
-            "Branch", "Code-Review", "Refactoring", "Microservice", "idempotent",
-            # Werkzeuge und Prozesse, die englisch geschrieben werden
-            "merge request", "pull request", "commit", "rollback", "hotfix",
-            "backlog", "deploy", "Kubernetes", "Docker", "PostgreSQL", "Redis",
-            "Kafka", "nginx", "Git", "GitLab", "CI/CD", "API",
-        ],
-        replacements=[
-            ("kubernetes", "Kubernetes"),
-            ("postgres", "PostgreSQL"),
-            ("ci cd", "CI/CD"),
-        ],
-    ),
     "finance": PackContent(
         terms=[
             # Buchhaltung

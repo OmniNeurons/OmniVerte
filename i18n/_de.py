@@ -296,8 +296,8 @@ STRINGS: dict[str, str] = {
     "glossary.packs.hint": (
         "Kuratierte Begriffssätze, damit die Erkennung Fachjargon von Anfang an "
         "trifft — die Wörter, Abkürzungen und Schreibweisen, die ein Fachgebiet "
-        "standardmäßig falsch bekommt (Pfandrecht, höhere Gewalt, Anamnese, EKG, "
-        "merge request, idempotent). Klicken Sie auf ein Paket, um seine Begriffe "
+        "standardmäßig falsch bekommt (Pfandrecht, höhere Gewalt, Anamnese, EKG). "
+        "Klicken Sie auf ein Paket, um seine Begriffe "
         "in Ihr Glossar unten zu kopieren, und bearbeiten Sie sie dann wie selbst "
         "getippte. Eine Pro-Funktion."
     ),
@@ -327,8 +327,6 @@ STRINGS: dict[str, str] = {
     "glossary.packs.legal.hint": "Vokabular aus Prozessführung, Verträgen und Gesellschaftsrecht.",
     "glossary.packs.medical.name": "Medizin",
     "glossary.packs.medical.hint": "Klinische Notizen, Diagnosen und gängige Abkürzungen.",
-    "glossary.packs.it.name": "IT & Software",                                    # _KEEP_LATIN
-    "glossary.packs.it.hint": "Vokabular aus Entwicklung, DevOps und Code-Review.",  # _KEEP_LATIN
     "glossary.packs.finance.name": "Finanzen & Buchhaltung",
     "glossary.packs.finance.hint": "Vokabular aus Berichtswesen, Bewertung und Transaktionen.",
     "glossary.packs.sales.name": "Vertrieb & CRM",                               # _KEEP_LATIN

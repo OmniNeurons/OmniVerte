@@ -57,28 +57,6 @@ PACKS: dict[str, PackContent] = {
             ("ct", "CT"),
         ],
     ),
-    "it": PackContent(
-        # Chinese developers speak Chinese and write tool names in Latin — the
-        # same split as every other IT pack.
-        # Only what speech recognition genuinely gets wrong: jargon, Latin tool
-        # names, rare terms. Everyday words of the profession (branch, release,
-        # task, database) are left out — the recognizer already knows them, and
-        # every term spends a slot of a capped bias list (ElevenLabs: 50).
-        terms=[
-            # 语音识别容易出错的行话
-            "灰度发布", "幂等", "链路追踪",
-            # 用拉丁字母书写的工具与流程
-            "merge request", "pull request", "commit", "rollback", "hotfix",
-            "Kubernetes", "Docker", "PostgreSQL", "Redis", "Kafka", "nginx",
-            "Git", "GitLab", "CI/CD", "API",
-        ],
-        replacements=[
-            ("k8s", "Kubernetes"),
-            ("kubernetes", "Kubernetes"),
-            ("postgres", "PostgreSQL"),
-            ("ci cd", "CI/CD"),
-        ],
-    ),
     "finance": PackContent(
         terms=[
             # 会计

@@ -8,10 +8,6 @@ diverges.
 
 Replacements are case normalization of abbreviations spelled out loud (IVA,
 EBITDA, CRM). No entry translates: an Italian doctor says and writes "dispnea".
-
-Note the module name collides with nothing: this is the *Italian* locale, while
-the IT & Software pack is keyed "it" inside PACKS. Unfortunate but real — "it"
-is both the ISO code for Italian and the shorthand for information technology.
 """
 
 from __future__ import annotations
@@ -64,27 +60,6 @@ PACKS: dict[str, PackContent] = {
         replacements=[
             ("ecg", "ECG"),
             ("eeg", "EEG"),
-        ],
-    ),
-    "it": PackContent(
-        # Italian developers speak Italian and write tool and process names in
-        # Latin — the same split as the other IT packs.
-        # Only what speech recognition genuinely gets wrong: jargon, Latin tool
-        # names, rare terms. Everyday words of the profession (branch, release,
-        # task, database) are left out — the recognizer already knows them, and
-        # every term spends a slot of a capped bias list (ElevenLabs: 50).
-        terms=[
-            # Gergo che il riconoscimento vocale sbaglia facilmente
-            "refactoring", "throughput", "microservizio", "idempotente",
-            # Strumenti e processi scritti in inglese
-            "merge request", "pull request", "commit", "rollback", "hotfix",
-            "backlog", "deploy", "Kubernetes", "Docker", "PostgreSQL", "Redis",
-            "Kafka", "nginx", "Git", "GitLab", "CI/CD", "API",
-        ],
-        replacements=[
-            ("kubernetes", "Kubernetes"),
-            ("postgres", "PostgreSQL"),
-            ("ci cd", "CI/CD"),
         ],
     ),
     "finance": PackContent(

@@ -3,10 +3,10 @@
 """English pack content. See the package docstring for the rules this data obeys.
 
 The replacements here are the one apparent oddity: they are Russian on the heard
-side. That is deliberate and is the *English* pack's job — a Russian developer
-says "мёрж реквест" and wants the English "merge request" written. Layer C's
+side. That is deliberate and is the *English* pack's job — a Russian analyst
+says "кэп тейбл" and wants the English "cap table" written. Layer C's
 fuzzy matcher cannot cross scripts, so an explicit entry is the only route. An
-English speaker just says "merge request" and the term list handles it.
+English speaker just says "cap table" and the term list handles it.
 """
 
 from __future__ import annotations
@@ -55,44 +55,6 @@ PACKS: dict[str, PackContent] = {
             "NPO", "prophylaxis", "titrate", "PRN", "BID", "TID", "QID",
         ],
         replacements=[],
-    ),
-    "it": PackContent(
-        # Only what speech recognition genuinely gets wrong: jargon, Latin tool
-        # names, rare terms. Everyday words of the profession (branch, release,
-        # task, database) are left out — the recognizer already knows them, and
-        # every term spends a slot of a capped bias list (ElevenLabs: 50).
-        terms=[
-            # Version control / process
-            "merge request", "pull request", "rebase", "cherry-pick", "changelog",
-            "hotfix", "rollback",
-            # Architecture / concepts
-            "API", "endpoint", "idempotent", "middleware", "webhook", "microservice",
-            "feature flag", "canary release", "blue-green deployment",
-            # Infra / tooling
-            "Kubernetes", "Docker", "CI/CD", "Terraform", "nginx", "PostgreSQL",
-            "Redis", "Kafka", "gRPC", "GitHub", "GitLab", "linter", "stack trace",
-        ],
-        # The strongest case for replacements in any pack: Russian developers
-        # pronounce these in Russian and write them in Latin without exception.
-        # Variants the regex cannot equate (ё/е, one/two л) are listed
-        # separately; space/hyphen it handles.
-        replacements=[
-            ("мёрж реквест", "merge request"),
-            ("мерж реквест", "merge request"),
-            ("пул реквест", "pull request"),
-            ("пулл реквест", "pull request"),
-            ("ребейз", "rebase"),
-            ("роллбэк", "rollback"),
-            ("роллбек", "rollback"),
-            ("хотфикс", "hotfix"),
-            ("кубернетес", "Kubernetes"),
-            ("кубернетис", "Kubernetes"),
-            ("докер", "Docker"),
-            ("постгрес", "PostgreSQL"),
-            ("редис", "Redis"),
-            ("кафка", "Kafka"),
-            ("си ай си ди", "CI/CD"),
-        ],
     ),
     "finance": PackContent(
         terms=[

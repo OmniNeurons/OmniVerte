@@ -323,8 +323,7 @@ STRINGS: dict[str, str] = {
     "glossary.packs.hint": (
         "Curated term sets so the recogniser nails domain jargon out of the "
         "box — the words, abbreviations and spellings a field gets wrong by "
-        "default (lien, force majeure, anamnesis, ECG, merge request, "
-        "idempotent). Click a pack to copy its terms into your glossary "
+        "default (lien, force majeure, anamnesis, ECG). Click a pack to copy its terms into your glossary "
         "below, then edit them like anything you typed yourself. A Pro feature."
     ),
     # Label only. The combo's userData is a locale CODE and the item labels are
@@ -361,8 +360,6 @@ STRINGS: dict[str, str] = {
     "glossary.packs.legal.hint": "Litigation, contracts and corporate law vocabulary.",
     "glossary.packs.medical.name": "Medical",
     "glossary.packs.medical.hint": "Clinical notes, diagnoses and common abbreviations.",
-    "glossary.packs.it.name": "IT & Software",
-    "glossary.packs.it.hint": "Engineering, DevOps and code-review vocabulary.",
     "glossary.packs.finance.name": "Finance & Accounting",
     "glossary.packs.finance.hint": "Reporting, valuation and deal vocabulary.",
     "glossary.packs.sales.name": "Sales & CRM",

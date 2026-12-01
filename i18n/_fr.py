@@ -299,8 +299,8 @@ STRINGS: dict[str, str] = {
     "glossary.packs.hint": (
         "Ensembles de termes prêts à l'emploi pour que la reconnaissance maîtrise "
         "d'emblée le jargon d'un domaine — les mots, abréviations et orthographes "
-        "qu'un métier écrit mal par défaut (lien, force majeure, anamnèse, ECG, "
-        "merge request, idempotent). Cliquez sur un pack pour copier ses termes "
+        "qu'un métier écrit mal par défaut (lien, force majeure, anamnèse, ECG). "
+        "Cliquez sur un pack pour copier ses termes "
         "dans votre glossaire ci-dessous, puis modifiez-les comme tout ce que "
         "vous avez saisi vous-même. Fonctionnalité Pro."
     ),
@@ -330,8 +330,6 @@ STRINGS: dict[str, str] = {
     "glossary.packs.legal.hint": "Vocabulaire du contentieux, des contrats et du droit des sociétés.",
     "glossary.packs.medical.name": "Médical",
     "glossary.packs.medical.hint": "Notes cliniques, diagnostics et abréviations courantes.",
-    "glossary.packs.it.name": "Informatique et logiciel",
-    "glossary.packs.it.hint": "Vocabulaire de l'ingénierie, du DevOps et de la revue de code.",
     "glossary.packs.finance.name": "Finance et comptabilité",
     "glossary.packs.finance.hint": "Vocabulaire du reporting, de la valorisation et des transactions.",
     "glossary.packs.sales.name": "Ventes et CRM",

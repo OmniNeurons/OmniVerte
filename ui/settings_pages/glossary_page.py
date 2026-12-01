@@ -236,8 +236,8 @@ class GlossaryPage(BasePage):
 
         # Term language. Defaults to PREFERRED_LANGUAGE (see load_from) but stays
         # a separate, explicit choice: dictation language and professional
-        # vocabulary diverge — Russian developers dictate in Russian and write
-        # "merge request", while a Russian lawyer needs "исковое заявление".
+        # vocabulary diverge — a Russian analyst dictates in Russian and writes
+        # "EBITDA", while a Russian lawyer needs "исковое заявление".
         self.pack_locale_combo = ComboBox()
         self.pack_locale_combo.setFixedWidth(160)
         for loc in PACK_LOCALES:

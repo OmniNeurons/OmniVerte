@@ -292,7 +292,7 @@ STRINGS: dict[str, str] = {
     "glossary.packs.hint": (
         "精选术语集，让识别开箱即用地准确处理领域行话 —"
         "某一领域默认容易出错的词汇、缩写和拼写（lien、force majeure、"
-        "anamnesis、ECG、merge request、idempotent）。点击某个术语包即可将其"
+        "anamnesis、ECG）。点击某个术语包即可将其"
         "术语复制到下方的术语表中，之后可像自己输入的内容一样编辑。Pro 功能。"
     ),
     "glossary.packs.language": "术语包语言",
@@ -319,8 +319,6 @@ STRINGS: dict[str, str] = {
     "glossary.packs.legal.hint": "诉讼、合同和公司法词汇。",
     "glossary.packs.medical.name": "医疗",
     "glossary.packs.medical.hint": "临床记录、诊断和常见缩写。",
-    "glossary.packs.it.name": "IT 与软件",
-    "glossary.packs.it.hint": "工程、DevOps 和代码评审词汇。",
     "glossary.packs.finance.name": "金融与会计",
     "glossary.packs.finance.hint": "报表、估值和交易词汇。",
     "glossary.packs.sales.name": "销售与 CRM",

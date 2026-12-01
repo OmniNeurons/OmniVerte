@@ -140,8 +140,8 @@ _STOP_WORDS_BY_LANGUAGE: dict[str, frozenset[str]] = {
 # One flat set: the runtime asks "is this token a function word in any language
 # we ship", because it cannot know which language it is reading. Glossary is
 # built without a Config, sees plain text, and a real sentence mixes languages —
-# PRIMARY and SECONDARY are live at once, and the RU IT pack exists precisely
-# because Russian devs say "мёрж реквест" and write "merge request". A
+# PRIMARY and SECONDARY are live at once, and Russian speakers say
+# "эбитда" and write "EBITDA" (the RU finance pack maps exactly that). A
 # per-language lookup would not merely be more work; it would un-guard the
 # English words inside a Russian sentence.
 #

@@ -296,8 +296,8 @@ STRINGS: dict[str, str] = {
     "glossary.packs.hint": (
         "Set di termini curati, perché il riconoscimento azzecchi subito il "
         "gergo di settore — le parole, le sigle e le grafie che un ambito "
-        "sbaglia di default (pegno, forza maggiore, anamnesi, ECG, merge "
-        "request, idempotente). Clicca un pacchetto per copiarne i termini nel "
+        "sbaglia di default (pegno, forza maggiore, anamnesi, ECG). "
+        "Clicca un pacchetto per copiarne i termini nel "
         "tuo glossario qui sotto, poi modificali come qualsiasi cosa tu abbia "
         "digitato. Una funzione Pro."
     ),
@@ -327,8 +327,6 @@ STRINGS: dict[str, str] = {
     "glossary.packs.legal.hint": "Lessico di contenzioso, contratti e diritto societario.",
     "glossary.packs.medical.name": "Medico",
     "glossary.packs.medical.hint": "Note cliniche, diagnosi e sigle comuni.",
-    "glossary.packs.it.name": "IT e software",                                    # _KEEP_LATIN
-    "glossary.packs.it.hint": "Lessico di sviluppo, DevOps e code review.",       # _KEEP_LATIN
     "glossary.packs.finance.name": "Finanza e contabilità",
     "glossary.packs.finance.hint": "Lessico di reportistica, valutazione e operazioni.",
     "glossary.packs.sales.name": "Vendite e CRM",                                 # _KEEP_LATIN

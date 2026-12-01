@@ -57,27 +57,6 @@ PACKS: dict[str, PackContent] = {
             ("tac", "TAC"),
         ],
     ),
-    "it": PackContent(
-        # Spanish developers speak Spanish and write tool and process names in
-        # Latin — the same split as the Russian IT pack.
-        # Only what speech recognition genuinely gets wrong: jargon, Latin tool
-        # names, rare terms. Everyday words of the profession (branch, release,
-        # task, database) are left out — the recognizer already knows them, and
-        # every term spends a slot of a capped bias list (ElevenLabs: 50).
-        terms=[
-            # Jerga que el reconocimiento de voz suele fallar
-            "microservicio", "idempotente",
-            # Herramientas y procesos que se escriben en inglés
-            "merge request", "pull request", "commit", "rollback", "hotfix",
-            "backlog", "deploy", "Kubernetes", "Docker", "PostgreSQL", "Redis",
-            "Kafka", "nginx", "Git", "GitLab", "CI/CD", "API",
-        ],
-        replacements=[
-            ("kubernetes", "Kubernetes"),
-            ("postgres", "PostgreSQL"),
-            ("ci cd", "CI/CD"),
-        ],
-    ),
     "finance": PackContent(
         terms=[
             # Contabilidad

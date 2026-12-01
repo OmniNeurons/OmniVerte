@@ -22,7 +22,7 @@ from ui.settings_pages.glossary_packs import (
     GlossaryPack,
 )
 
-EXPECTED_IDS = {"legal", "medical", "it", "finance", "sales"}
+EXPECTED_IDS = {"legal", "medical", "finance", "sales"}
 
 # A pack's chrome follows the UI locale; its terms follow PACK_LOCALES. The two
 # axes are unrelated and must not be conflated — hence the separate pair list.
@@ -43,11 +43,10 @@ _SCRIPT_CHECKS = {
                         for ch in s),
 }
 
-# The IT pack is legitimately Latin-heavy in every locale (Russian devs write
-# "Kubernetes"; so do Spanish and Japanese ones), and it is the pack that
-# legitimately shares the most vocabulary across locales. Both localization
-# checks exempt it.
-_LATIN_HEAVY_PACKS = {"it"}
+# Packs legitimately Latin-heavy in every locale, exempt from both localization
+# checks. Empty since the IT pack was dropped (its vocabulary is recognized
+# without a glossary); kept as the hook should such a pack return.
+_LATIN_HEAVY_PACKS: set[str] = set()
 
 
 def _is_cyrillic(s: str) -> bool:
@@ -325,7 +324,7 @@ def _set_locale(page, locale: str) -> None:
 def test_import_fills_services_and_replacements_not_names(page):
     """Pack terms must land in "Services & terms" — never in "Names", which holds
     the user's own company and outranks services in the engine's priority order."""
-    pack = _pack("it")
+    pack = _pack("finance")
     page.names_edit.setPlainText("Acme Corp")
     page._apply_pack(pack)
 
@@ -420,19 +419,19 @@ def test_importing_twice_adds_nothing(page):
 
 
 def test_import_skips_terms_the_user_already_typed(page):
-    pack = _pack("it")
-    page.services_edit.setPlainText("ROLLBACK")  # same term, different case
+    pack = _pack("finance")
+    page.services_edit.setPlainText("ESCROW")  # same term, different case
     page._apply_pack(pack)
 
     lines = page.services_edit.toPlainText().splitlines()
-    assert lines.count("rollback") == 0
-    assert lines[0] == "ROLLBACK"
+    assert lines.count("escrow") == 0
+    assert lines[0] == "ESCROW"
     assert len(lines) == len(pack.content("en").terms)  # one skipped, no net growth
 
 
 def test_declining_the_confirm_changes_nothing(page, monkeypatch):
     monkeypatch.setattr("ui.settings_pages.glossary_page.MessageBox", _DecliningBox)
-    page._apply_pack(_pack("it"))
+    page._apply_pack(_pack("finance"))
     assert page.services_edit.toPlainText() == ""
     assert page.repl_edit.toPlainText() == ""
 
@@ -450,7 +449,7 @@ def test_imported_terms_round_trip_into_the_glossary(page):
     """The end of the import-copy promise: saved pack terms are ordinary terms."""
     from tests.test_glossary_page import FakeConfig
 
-    pack = _pack("it")
+    pack = _pack("finance")
     page._apply_pack(pack)
     page.apply_to(FakeConfig())
 

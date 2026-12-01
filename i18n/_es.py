@@ -300,7 +300,7 @@ STRINGS: dict[str, str] = {
         "Conjuntos de términos ya preparados para que el reconocedor acierte "
         "con la jerga del sector desde el primer momento — las palabras, "
         "abreviaturas y grafías que un campo escribe mal por defecto (embargo, "
-        "fuerza mayor, anamnesis, ECG, merge request, idempotente). Pulse un "
+        "fuerza mayor, anamnesis, ECG). Pulse un "
         "pack para copiar sus términos en su glosario de abajo y luego edítelos "
         "como cualquier cosa que escriba usted. Función Pro."
     ),
@@ -329,8 +329,6 @@ STRINGS: dict[str, str] = {
     "glossary.packs.legal.hint": "Vocabulario de litigios, contratos y derecho societario.",
     "glossary.packs.medical.name": "Medicina",
     "glossary.packs.medical.hint": "Notas clínicas, diagnósticos y abreviaturas habituales.",
-    "glossary.packs.it.name": "TI y software",
-    "glossary.packs.it.hint": "Vocabulario de ingeniería, DevOps y revisión de código.",
     "glossary.packs.finance.name": "Finanzas y contabilidad",
     "glossary.packs.finance.hint": "Vocabulario de informes, valoración y operaciones.",
     "glossary.packs.sales.name": "Ventas y CRM",

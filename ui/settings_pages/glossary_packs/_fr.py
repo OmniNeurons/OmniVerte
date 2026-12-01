@@ -60,27 +60,6 @@ PACKS: dict[str, PackContent] = {
             ("irm", "IRM"),
         ],
     ),
-    "it": PackContent(
-        # French developers speak French and write tool and process names in
-        # Latin — the same split as the Russian and Spanish IT packs.
-        # Only what speech recognition genuinely gets wrong: jargon, Latin tool
-        # names, rare terms. Everyday words of the profession (branch, release,
-        # task, database) are left out — the recognizer already knows them, and
-        # every term spends a slot of a capped bias list (ElevenLabs: 50).
-        terms=[
-            # Jargon que la reconnaissance vocale rate facilement
-            "microservice", "idempotent",
-            # Outils et processus écrits en anglais
-            "merge request", "pull request", "commit", "rollback", "hotfix",
-            "backlog", "deploy", "Kubernetes", "Docker", "PostgreSQL", "Redis",
-            "Kafka", "nginx", "Git", "GitLab", "CI/CD", "API",
-        ],
-        replacements=[
-            ("kubernetes", "Kubernetes"),
-            ("postgres", "PostgreSQL"),
-            ("ci cd", "CI/CD"),
-        ],
-    ),
     "finance": PackContent(
         terms=[
             # Comptabilité
