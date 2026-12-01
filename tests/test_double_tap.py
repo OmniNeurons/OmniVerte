@@ -184,16 +184,36 @@ def threads(monkeypatch):
     return started
 
 
-def test_realtime_quick_stop_skips_the_double_tap_window(writer, clock, timers, threads):
+def test_realtime_quick_stop_keeps_a_capture_tail(writer, clock, timers, threads):
     writer._session_source = "realtime"
     writer.is_recording = True
     writer.active_action = "translate"
     writer._pending_action = "quick"
     clock["now"] += 5
     writer.toggle_recording()
-    assert timers == []                         # no 300ms deferral
-    assert threads == [writer._deferred_stop]   # stop runs at once, off-hook
+    writer.stop_recording.assert_not_called()   # the last word is still arriving
+    assert len(timers) == 1 and timers[0].started
+    assert timers[0].interval == aw.QUICK_STOP_TAIL
+    assert timers[0].daemon is True
+    # Not the double-tap timer: a second tap must not stop on the hook thread.
+    assert writer._pending_stop_timer is None
+    assert threads == []
     assert writer.active_action == "quick"      # closing key still wins
+    timers[0].fire()
+    writer.stop_recording.assert_called_once()
+
+
+def test_double_tap_during_quick_tail_does_not_stop_on_hook(writer, clock, timers, threads):
+    writer._session_source = "realtime"
+    writer.is_recording = True
+    clock["now"] += 5
+    writer.toggle_recording()                   # stop press → tail timer
+    clock["now"] += 0.1
+    writer.toggle_recording()                   # second tap inside the tail
+    writer.ui_bridge.show_window_requested.emit.assert_called_once()
+    writer.stop_recording.assert_not_called()   # only the tail timer stops
+    timers[0].fire()
+    writer.stop_recording.assert_called_once()
 
 
 @pytest.mark.parametrize("closing", ["translate", "custom"])

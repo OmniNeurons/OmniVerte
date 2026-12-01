@@ -138,6 +138,30 @@ def test_session_sends_setup_activity_audio_and_returns_final():
     assert s.used_partial is False
 
 
+def test_finish_logs_where_the_time_went(caplog):
+    ws = _server()
+    s = _session(ws)
+    s.start()
+    s.send_pcm(b"\x00\x00" * gl.SAMPLE_RATE)               # 1 s of audio
+    with caplog.at_level("INFO", logger="services.gemini_live"):
+        s.finish()
+    line = next(r.getMessage() for r in caplog.records
+                if r.getMessage().startswith("Gemini Live timing:"))
+    assert "(attempts 1)" in line
+    assert "audio 1.0s sent" in line
+    assert "ended by generationComplete" in line
+    assert "finals 0+1" in line
+
+
+def test_timing_line_names_a_timeout(caplog):
+    ws = _server(final_text=None, complete=False)
+    s = _session(ws)
+    s.start()
+    with caplog.at_level("INFO", logger="services.gemini_live"):
+        s.finish(timeout=0.05)
+    assert any("ended by TIMEOUT" in r.getMessage() for r in caplog.records)
+
+
 def test_session_joins_several_finals():
     ws = _server(final_text=None)
     orig = ws.on_send

@@ -28,6 +28,7 @@ import json
 import logging
 import re
 import threading
+import time
 
 import websocket
 
@@ -200,10 +201,25 @@ class LiveSession:
         self._reader: threading.Thread | None = None
         # True when finish() timed out and fell back to the last interim.
         self.used_partial = False
+        # Timing diagnostics (time.monotonic), summed up in one log line by
+        # finish() so a slow take shows WHERE the time went: connect,
+        # setup, upload (a blocking ws.send under a slow uplink), or the
+        # server's answer after activityEnd.
+        self._t_start: float | None = None
+        self._t_connected: float | None = None
+        self._t_setup: float | None = None
+        self._t_end: float | None = None
+        self._t_reply: float | None = None    # first server frame after activityEnd
+        self._t_final: float | None = None    # first final after activityEnd
+        self._connect_attempts = 0
+        self._send_seconds = 0.0              # total time blocked in ws.send
+        self._sent_bytes = 0
+        self._finals_before_end = 0
 
     # -- lifecycle ---------------------------------------------------------
 
     def start(self) -> None:
+        self._t_start = time.monotonic()
         self._reader = threading.Thread(target=self._run, name="gemini-live", daemon=True)
         self._reader.start()
 
@@ -246,6 +262,7 @@ class LiveSession:
                     # No final in time: the tail as the server last heard it.
                     self.used_partial = True
                     parts = [self._interim]
+            self._log_timing_locked()
         self.close()
         if err is not None:
             raise err
@@ -269,7 +286,39 @@ class LiveSession:
     # -- internals ---------------------------------------------------------
 
     def _send_locked(self, obj: dict) -> None:
+        t = time.monotonic()
         self._ws.send(json.dumps(obj))
+        self._send_seconds += time.monotonic() - t
+
+    def _log_timing_locked(self) -> None:
+        """One INFO line per take: where the time went (caller holds the lock)."""
+        now = time.monotonic()
+
+        def since(a, b):
+            return f"{b - a:.2f}s" if a is not None and b is not None else "-"
+
+        if self._error is not None:
+            ended = f"error ({self._error.kind})"
+        elif self._complete:
+            ended = "generationComplete"
+        elif self._closed.is_set():
+            ended = "socket closed"
+        elif self._server_ended:
+            ended = "ACTIVITY_END echo"
+        else:
+            ended = "TIMEOUT"
+        audio_s = self._sent_bytes / (SAMPLE_RATE * 2)
+        logger.info(
+            f"Gemini Live timing: connect {since(self._t_start, self._t_connected)} "
+            f"(attempts {self._connect_attempts}), "
+            f"setup {since(self._t_connected, self._t_setup)}, "
+            f"audio {audio_s:.1f}s sent, blocked in send {self._send_seconds:.2f}s; "
+            f"after activityEnd: first reply {since(self._t_end, self._t_reply)}, "
+            f"final {since(self._t_end, self._t_final)}, "
+            f"ended by {ended} at {since(self._t_end, now)}; "
+            f"finals {self._finals_before_end}+{len(self._finals) - self._finals_before_end}"
+            f"{', used interim' if self.used_partial else ''}"
+        )
 
     def _flush_locked(self, final: bool) -> None:
         """Send pending audio (and activityEnd when final). Caller holds the lock."""
@@ -277,13 +326,16 @@ class LiveSession:
             while len(self._pending) >= CHUNK_BYTES or (final and self._pending):
                 chunk = bytes(self._pending[:CHUNK_BYTES])
                 del self._pending[:CHUNK_BYTES]
+                self._sent_bytes += len(chunk)
                 self._send_locked({"realtimeInput": {"audio": {
                     "data": base64.b64encode(chunk).decode("ascii"),
                     "mimeType": f"audio/pcm;rate={SAMPLE_RATE}",
                 }}})
             if final and not self._ended:
                 self._ended = True
+                self._finals_before_end = len(self._finals)
                 self._send_locked({"realtimeInput": {"activityEnd": {}}})
+                self._t_end = time.monotonic()
         except Exception as e:
             self._fail_locked(GeminiApiError(f"Gemini Live send failed: {e}", kind="network"))
 
@@ -296,8 +348,10 @@ class LiveSession:
     def _run(self) -> None:
         try:
             for attempt in range(1, CONNECT_ATTEMPTS + 1):
+                self._connect_attempts = attempt
                 try:
                     self._ws = self._connect(self._api_key)
+                    self._t_connected = time.monotonic()
                     break
                 except Exception as e:
                     err = _handshake_error(e)
@@ -354,7 +408,10 @@ class LiveSession:
             logger.debug(f"Gemini Live: non-JSON frame ignored: {str(raw)[:120]}")
             return
         with self._lock:
+            if self._ended and self._t_reply is None:
+                self._t_reply = time.monotonic()
             if "setupComplete" in msg:
+                self._t_setup = time.monotonic()
                 logger.info("Gemini Live: session started")
                 self._started.set()
                 try:
@@ -373,6 +430,8 @@ class LiveSession:
             if final:
                 self._finals.append(final)
                 self._interim = ""
+                if self._ended and self._t_final is None:
+                    self._t_final = time.monotonic()
             if self._ended and (content.get("generationComplete") or content.get("turnComplete")):
                 self._complete = True
             if self._ended and (msg.get("voiceActivity") or {}).get("type") == "ACTIVITY_END":

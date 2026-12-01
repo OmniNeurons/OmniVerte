@@ -40,6 +40,11 @@ FIRST_FRAME_TIMEOUT = 1.0
 # A held hotkey auto-repeats at most ~1s apart (Windows' longest repeat delay);
 # a key-down after a longer silence is a new press even if its key-up was missed.
 HOTKEY_REPEAT_GAP = 1.5
+# A realtime dictation (quick key) keeps capturing this long after the stop
+# press. The press often lands while the last word is still being spoken, and
+# cutting the audio right there dropped that word. The other paths get the same
+# tail for free from their 300 ms double-tap deferral.
+QUICK_STOP_TAIL = 0.3
 # Keep the input stream OPENED BUT NOT STARTED between dictations. Opening the
 # device was ~80-100ms (300ms+ cold) of the hotkey→first-frame gap; starting an
 # already-open stream is ~1ms, which took that gap from ~125ms to ~40ms. An
@@ -2401,12 +2406,16 @@ Text to process:
             f"{self.active_action} -> {self._pending_action}"
         )
         self.active_action = self._pending_action
-      # A realtime quick session stops at once: the whole point is zero wait,
-      # and the 300ms double-tap window would be the single largest delay
-      # left. Translate/custom keep the window — their LLM pass dwarfs it.
-      # Still off the hook thread — stop_recording joins the session thread.
+      # A realtime quick session gets no double-tap window, only the
+      # QUICK_STOP_TAIL of extra capture so the last word is not cut off.
+      # Translate/custom keep the window — their LLM pass dwarfs it. The timer
+      # is deliberately NOT _pending_stop_timer: a double-tap would then run
+      # stop_recording synchronously on the hook thread, and with a live
+      # session that joins finish() (~0.5 s) — past the hook's timeout.
       if self._session_source == "realtime" and self.active_action == "quick":
-        threading.Thread(target=self._deferred_stop, daemon=True).start()
+        timer = threading.Timer(QUICK_STOP_TAIL, self._deferred_stop)
+        timer.daemon = True
+        timer.start()
         return
       # Defer the stop to give a possible double-tap a chance to land.
       if self._pending_stop_timer is not None:
