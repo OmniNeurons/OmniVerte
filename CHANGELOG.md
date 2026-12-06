@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.1.41] - 2026-12-06
+
 ### Fixed
 - Translating, fixing or rewriting a long text (over ~4,000 characters) timed
   out after 30 seconds and failed on every attempt. Each request now gets a
