@@ -550,6 +550,7 @@ STRINGS: dict[str, str] = {
     "main.card.result.placeholder": "翻译或改写后的文本将显示在此处。",
     "main.card.badge.generated": "已生成",
     "main.card.result.working": "处理中…（{label}）",
+    "main.card.result.wait_hint": "文本较长，大约需要 {seconds} 秒。一切正常，请稍候，结果将显示在这里。",
 
     "main.button.copy": "复制",
     "main.button.clear": "清除",

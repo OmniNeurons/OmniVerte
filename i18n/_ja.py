@@ -561,6 +561,7 @@ STRINGS: dict[str, str] = {
     "main.card.result.placeholder": "翻訳または書き換えたテキストがここに表示されます。",
     "main.card.badge.generated": "生成済み",
     "main.card.result.working": "処理中…({label})",
+    "main.card.result.wait_hint": "長いテキストのため、約{seconds}秒かかります。問題ありません。結果はここに表示されますので、お待ちください。",
 
     "main.button.copy": "コピー",
     "main.button.clear": "クリア",

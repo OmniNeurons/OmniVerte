@@ -67,8 +67,28 @@ def _glossary_clause(glossary_block: str | None) -> str:
 # the deadline can't grow without bound.
 _CHAT_ATTEMPT_TIMEOUT = 15.0          # base seconds per attempt (short inputs)
 _CHAT_ATTEMPT_TIMEOUT_PER_1K = 15.0   # + this many seconds per 1000 payload chars
-_CHAT_ATTEMPT_TIMEOUT_MAX = 90.0      # hard ceiling per attempt
+# The ceiling has to cover a whole non-streamed reply for the longest input we
+# accept: a ~14.5k-char prompt translates to ~4-8k output tokens, which
+# gpt-4o-mini needs 50-110s to generate (the length-retry doubles the budget).
+_CHAT_ATTEMPT_TIMEOUT_MAX = 180.0     # hard ceiling per attempt
 _CHAT_MAX_ATTEMPTS = 3                # total attempts (including the first)
+
+
+# User-facing wait estimate for a transform of a ``chars``-long source. The
+# reply is about as long as the input and is not streamed, so the wait grows
+# linearly with length: measured on gpt-4o-mini, 1.7k chars ~2s, 26k chars ~88s
+# (~3.4s per 1000 chars). Shown only past LONG_TEXT_NOTICE_SECONDS so short
+# dictations don't get a needless "please wait".
+_ESTIMATE_BASE_SECONDS = 3.0
+_ESTIMATE_SECONDS_PER_1K = 3.5
+LONG_TEXT_NOTICE_SECONDS = 15
+
+
+def estimate_seconds(chars: int) -> int:
+    """Expected wait for one transform of ``chars`` source characters, rounded
+    up to a 5s step so the number reads as an estimate, not a countdown."""
+    raw = _ESTIMATE_BASE_SECONDS + max(0, chars) / 1000.0 * _ESTIMATE_SECONDS_PER_1K
+    return int(-(-raw // 5) * 5)
 
 
 def _payload_chars(kwargs: dict) -> int:
@@ -163,7 +183,16 @@ def _chat_with_watchdog(client: openai.OpenAI, label: str, **kwargs):
         executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
         started = time.monotonic()
         try:
-            future = executor.submit(client.chat.completions.create, **kwargs)
+            # The client's own timeout (CLOUD_REQUEST_TIMEOUT, 30s — sized for
+            # transcription) would otherwise cap every attempt regardless of
+            # the scaled deadline: a non-streamed completion sends no bytes
+            # until it is done, so httpx's read timeout fires on any reply that
+            # takes >30s to generate, then the SDK retries and fails again.
+            # Long translations died exactly that way. Give the request the
+            # same budget as the watchdog; the watchdog stays as the backstop
+            # for hangs below the SDK.
+            call_kwargs = {"timeout": deadline, **kwargs}
+            future = executor.submit(client.chat.completions.create, **call_kwargs)
             try:
                 response = future.result(timeout=deadline)
             except concurrent.futures.TimeoutError:
@@ -332,6 +361,15 @@ def _run_transform(
     `source_text` — keeping the first reply if the retry does no better.
     """
     max_tokens = max(1, min(int(max_tokens or DEFAULT_MAX_TOKENS), MAX_OUTPUT_TOKENS))
+    # Every transform's reply is roughly as long as its input, so a long input
+    # needs a budget sized to it up front. Otherwise the first call runs to the
+    # user's LLM_MAX_TOKENS, comes back truncated, and the whole (already slow)
+    # generation is thrown away and redone with a doubled budget — a 26k-char
+    # translation spent 47s on a discarded attempt before the 88s real one.
+    # An oversized max_tokens costs nothing (billing is per generated token),
+    # so we size generously: ~1 token per 2 source chars covers Cyrillic,
+    # which tokenizes denser than Latin text.
+    max_tokens = max(max_tokens, min(len(source_text or "") // 2, MAX_OUTPUT_TOKENS))
     if markdown:
         system_msg = system_msg + _MARKDOWN_CLAUSE
 

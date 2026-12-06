@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- Translating, fixing or rewriting a long text (over ~4,000 characters) timed
+  out after 30 seconds and failed on every attempt. Each request now gets a
+  time limit sized to the text, and the text is still sent in one piece so no
+  context is lost.
+- A long text no longer runs into the reply length limit and gets processed
+  twice: the reply budget is sized to the text from the start.
+
+### Added
+- While a long text is being processed, the Result card says roughly how many
+  seconds it will take, so a long wait doesn't look like a hang.
+
 ## [1.1.40] - 2026-12-01
 
 ### Fixed
