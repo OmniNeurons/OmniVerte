@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.1.41] - 2026-12-15
+
+### Fixed
+- Dictation no longer freezes when you press the hotkey again while the
+  previous text is still being pasted. The new recording used to lose its
+  text and the indicator stayed on "processing" until the app was
+  restarted. Now both takes are pasted, and you can dictate phrase after
+  phrase without waiting.
+- Pressing the hotkey right after stopping no longer throws away the text
+  of the take that was still being finished — it is pasted as usual.
+- If the internet drops in the middle of a dictation, the app no longer
+  hangs waiting to send audio: after 5 seconds it gives up on the live
+  connection and transcribes the recording the usual way.
+
 ## [1.1.40] - 2026-12-01
 
 ### Fixed
