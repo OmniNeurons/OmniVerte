@@ -640,6 +640,7 @@ STRINGS: dict[str, str] = {
     # `{label}` is the finished title (a `history.kind.*` label, plus the
     # language direction for a translation), shown while the operation runs.
     "main.card.result.working": "Working… ({label})",
+    "main.card.result.wait_hint": "This is a long text, so it will take about {seconds} s. Everything is fine — please wait, the result will appear here.",
 
     "main.button.copy": "Copy",
     "main.button.clear": "Clear",

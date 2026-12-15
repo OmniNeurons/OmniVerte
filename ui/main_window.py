@@ -82,6 +82,8 @@ from services.glossary import Glossary
 from services.text_operations import (
     BUSINESS_STYLE,
     CONVERSATIONAL_STYLE,
+    LONG_TEXT_NOTICE_SECONDS,
+    estimate_seconds,
     fix_text,
     rewrite_text,
     translate_text,
@@ -1348,6 +1350,28 @@ class MainWindow(FramelessWindow):
         if phase == "working":
             title = t("main.card.result.working", label=title)
         self.result_card.set_title(title)
+        self._repaint_result_placeholder()
+
+    def _repaint_result_placeholder(self):
+        """Result card's muted hint: the usual "result appears here", or — while
+        a long input is being processed — how long the wait will be.
+
+        A minute-long wait on a big document must read as "working", not "hung".
+        The text goes to the model in one piece on purpose (splitting a contract
+        could lose context), so the wait can't be shortened, only explained. It
+        lives in the card body, not the title: the title can't wrap, so a long
+        sentence there was clipped (the number got cut off) and widened the card.
+        Shown only while the card is empty — `_run_operation` clears it.
+        Also called from `retranslate()` via `_repaint_result_title()`, after the
+        `_tr` registry has reset the default hint, so this always wins.
+        """
+        phase, _kind, meta = self._result_state
+        eta = (meta or {}).get("eta_seconds") or 0
+        if phase == "working" and eta >= LONG_TEXT_NOTICE_SECONDS:
+            hint = t("main.card.result.wait_hint", seconds=eta)
+        else:
+            hint = t("main.card.result.placeholder")
+        self.result_card.text_edit.setMultilinePlaceholder(hint)
 
     def _insert_again(self):
         text = self.original_card.text().strip()
@@ -1479,6 +1503,7 @@ class MainWindow(FramelessWindow):
             kind=KIND_TRANSLATION,
             label=f"Translation · {direction}",
             meta={"direction": direction, "markdown": as_markdown},
+            source_chars=len(source),
         )
 
     # ---------- rewrite actions ----------
@@ -1499,6 +1524,7 @@ class MainWindow(FramelessWindow):
             kind=KIND_FIX,
             label="Grammar correction",
             meta={"markdown": as_markdown},
+            source_chars=len(source),
         )
 
     def _on_casual(self):
@@ -1518,6 +1544,7 @@ class MainWindow(FramelessWindow):
             kind=KIND_CASUAL,
             label="Casual rewrite",
             meta={"markdown": as_markdown},
+            source_chars=len(source),
         )
 
     def _on_professional(self):
@@ -1537,6 +1564,7 @@ class MainWindow(FramelessWindow):
             kind=KIND_PROFESSIONAL,
             label="Professional rewrite",
             meta={"markdown": as_markdown},
+            source_chars=len(source),
         )
 
     def _on_custom(self):
@@ -1560,6 +1588,7 @@ class MainWindow(FramelessWindow):
             kind=KIND_CUSTOM,
             label="Custom rewrite",
             meta={"markdown": as_markdown},
+            source_chars=len(source),
         )
 
     def _open_custom_style_editor(self):
@@ -1591,6 +1620,7 @@ class MainWindow(FramelessWindow):
         kind: str,
         label: str,
         meta: Optional[dict] = None,
+        source_chars: int = 0,
     ):
         """Run `fn` off the GUI thread and paint the Result card from `kind`.
 
@@ -1598,12 +1628,21 @@ class MainWindow(FramelessWindow):
         support log. What the user reads is derived from `kind` + `meta` by
         `_repaint_result_title()`; deriving it means the card can be re-titled on
         a language switch, which a label captured at dispatch could never be.
+
+        `source_chars` sizes the wait estimate shown in the "working" title.
         """
         logger.info(f"Dispatching operation: {label} (kind={kind})")
         for btn in self._operation_buttons():
             btn.setEnabled(False)
         self.translate_pill.setEnabled(False)
-        self._result_state = ("working", kind, dict(meta) if meta else {})
+        # eta_seconds lives only in the title state, not in the worker's meta,
+        # so it never reaches the history row.
+        working_meta = dict(meta) if meta else {}
+        working_meta["eta_seconds"] = estimate_seconds(source_chars)
+        self._result_state = ("working", kind, working_meta)
+        # Empty the card so the wait hint (a placeholder) is visible; the old
+        # result is stale anyway and is still in the Activity Feed.
+        self.result_card.set_text("")
         self._repaint_result_title()
         self.result_card.set_generated_badge(False)
 

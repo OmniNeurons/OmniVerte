@@ -207,3 +207,41 @@ def test_long_payload_survives_a_slow_but_valid_response():
 
     assert response is ok_reply
     assert client.chat.completions.create.call_count == 1
+
+
+def test_chat_watchdog_passes_scaled_timeout_to_sdk():
+    """The per-request SDK timeout must match the scaled deadline — otherwise
+    the client-wide 30s transcription timeout kills long translations."""
+    ok_reply = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="ok"))]
+    )
+    client = MagicMock()
+    client.chat.completions.create.return_value = ok_reply
+
+    messages = [{"role": "user", "content": "x" * 14_500}]
+    _chat_with_watchdog(client, "test", model="x", messages=messages)
+
+    sent = client.chat.completions.create.call_args.kwargs["timeout"]
+    assert sent == text_operations._attempt_deadline(14_500)
+    assert sent > 30.0
+
+
+def test_long_input_gets_a_budget_sized_to_it():
+    """A long source must not start at the user's small LLM_MAX_TOKENS: that
+    first reply would come back truncated and be discarded, doubling latency."""
+    client = make_client("translated")
+    translate_text(client, "слово " * 4000, "English", "Russian", max_tokens=4000)
+    budget = client.chat.completions.create.call_args.kwargs["max_tokens"]
+    assert budget >= 11_000
+    assert budget <= text_operations.MAX_OUTPUT_TOKENS
+
+
+def test_estimate_seconds_grows_with_length_and_flags_long_texts():
+    """Short dictations stay under the notice threshold; a 26k-char document
+    (measured ~88s) gets an estimate in that range, in 5s steps."""
+    est = text_operations.estimate_seconds
+    assert est(500) < text_operations.LONG_TEXT_NOTICE_SECONDS
+    assert est(2000) < text_operations.LONG_TEXT_NOTICE_SECONDS
+    assert 80 <= est(26_000) <= 100
+    assert est(26_000) % 5 == 0
+    assert est(10_000) > est(5_000)

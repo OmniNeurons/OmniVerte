@@ -578,6 +578,7 @@ STRINGS: dict[str, str] = {
     "main.card.result.placeholder": "Здесь появится перевод или переписанный текст.",
     "main.card.badge.generated": "Сгенерировано",
     "main.card.result.working": "Обработка… ({label})",
+    "main.card.result.wait_hint": "Текст длинный, поэтому обработка займёт примерно {seconds} с. Всё в порядке — подождите, результат появится здесь.",
 
     "main.button.copy": "Копировать",
     "main.button.clear": "Очистить",
