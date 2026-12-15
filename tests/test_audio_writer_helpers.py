@@ -1064,11 +1064,108 @@ def test_realtime_failure_with_failed_replay_leaves_the_notice_to_the_chain(monk
     assert w.notified == []
 
 
-def test_realtime_result_from_stale_session_is_dropped(monkeypatch):
+def test_realtime_result_from_stale_session_lands_in_its_own_take(monkeypatch):
+    # A press during the previous take's finish() starts a new take. The old
+    # transcript used to be dropped as "stale" — the words were lost. It now
+    # goes to the old take (whose stop_recording pastes it), never to the live.
     w = _realtime_writer(monkeypatch, _FakeSession(result="late"))
-    w._session_gen = 2                          # a newer recording started
-    w.realtime_transcribe(session_gen=1)
-    assert w.transcribed_segments == []
+    old = aw._Take(gen=1)
+    old.audio_queue, w.audio_queue = w.audio_queue, aw.queue.Queue()
+    old.stopped.set()
+    live = aw._Take(gen=2)
+    w._session_gen, w._take, w.transcribed_segments = 2, live, live.segments
+    w.realtime_transcribe(session_gen=1, take=old)
+    assert old.segments == ["late"]
+    assert live.segments == []
+
+
+# ---------- overlapping takes (the 2026-12-15 freeze) ----------
+
+def _tail_writer(monkeypatch):
+    """A writer at the end of process_text, with the reset observable."""
+    w = _bare_writer()
+    w._session_gen = 1
+    w.active_action = "quick"
+    w._skip_next_paste = True                  # no paste: nothing to stub there
+    w._foreground_was_own = False
+    w._prev_foreground_hwnd = 0
+    w.ui_bridge = SimpleNamespace(
+        statuses=[], safe_emit_status=lambda s: w.ui_bridge.statuses.append(s),
+        transcript_ready=SimpleNamespace(emit=lambda t: None))
+    w.history_manager = SimpleNamespace(add=lambda *a, **k: None)
+    w._apply_action_transform = lambda text: text
+    w.rearmed = []
+    w.press_and_talk = lambda: w.rearmed.append(True)
+    w.transcription_thread = "live thread"
+    w.transcribed_segments = []
+    w.recording_timer = "live timer"
+    w.mouse_hook = None
+    monkeypatch.setattr(aw.pyperclip, "copy", lambda t: None)
+    return w
+
+
+def test_press_during_the_settle_delay_keeps_the_new_take(monkeypatch):
+    # The incident: the previous take checked "still current?", slept 300 ms,
+    # then reset — a press inside the sleep had its thread handle wiped, so
+    # its stop found nothing, and the indicator hung on "processing".
+    w = _tail_writer(monkeypatch)
+
+    def _press_during_sleep(seconds):
+        if seconds == 0.3:
+            w._session_gen = 2                 # start_recording of the next take
+    monkeypatch.setattr(aw.time, "sleep", _press_during_sleep)
+
+    w.process_text("text", session_gen=1)
+
+    assert w.transcription_thread == "live thread"
+    assert w.recording_timer == "live timer"
+    assert w.rearmed == []
+
+
+def test_tail_resets_when_no_new_take_started(monkeypatch):
+    w = _tail_writer(monkeypatch)
+    monkeypatch.setattr(aw.time, "sleep", lambda s: None)
+    w.process_text("text", session_gen=1)
+    assert w.transcription_thread is None
+    assert w.rearmed == [True]
+    assert w.ui_bridge.statuses[-1] == "idle"
+
+
+def test_stop_reads_its_own_take_after_a_new_one_started(monkeypatch):
+    w = _bare_writer()
+    take = aw._Take(gen=1)
+    w._take, w._session_gen = take, 1
+    w.is_recording, w.streaming = True, True
+    w.stream = SimpleNamespace(stop=lambda: None, close=lambda: None)
+    w.mouse_hook = None
+    w.recording_timer = None
+    w.ui_bridge = SimpleNamespace(safe_emit_status=lambda s: None)
+    w._prepare_standby_stream = lambda: None
+    pasted = []
+    w.process_text = lambda text, session_gen=None: pasted.append((text, session_gen))
+
+    class _Worker:
+        # Finishing the old take while the user already started the next one.
+        def join(self, timeout=None):
+            w._take = aw._Take(gen=2)
+            w._session_gen = 2
+            w.transcription_thread = "next take's thread"
+            take.segments.append("old words")
+
+        def is_alive(self):
+            return False
+    w.transcription_thread = _Worker()
+
+    w.stop_recording()
+
+    assert pasted == [("old words", 1)]
+
+
+def test_safety_timer_of_an_old_take_does_not_stop_a_new_one():
+    w = _bare_writer()
+    w._session_gen, w.is_recording = 2, True
+    w.stop_recording = lambda: pytest.fail("stopped someone else's take")
+    w._safety_stop(1)
 
 
 @pytest.mark.parametrize("pref, gemini, eleven, expected", [

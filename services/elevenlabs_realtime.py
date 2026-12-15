@@ -29,6 +29,8 @@ import urllib.parse
 
 import websocket
 
+from services.ws_util import bound_sends
+
 logger = logging.getLogger(__name__)
 
 REALTIME_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime"
@@ -298,6 +300,7 @@ class RealtimeSession:
                 return
             # Blocking reads from here on; close() unblocks them.
             self._ws.settimeout(None)
+            bound_sends(self._ws)  # receives wait forever, sends must not
             while True:
                 try:
                     raw = self._ws.recv()

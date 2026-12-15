@@ -9,6 +9,7 @@ import tempfile
 import time
 import threading
 import queue
+from types import SimpleNamespace
 
 import numpy as np
 import openai
@@ -149,6 +150,37 @@ logger = logging.getLogger(__name__)
 # `git add` can never commit a clip of the user's voice into the repo again.
 _TEMP_DIR = os.path.join(tempfile.gettempdir(), "OmniVerte")
 os.makedirs(_TEMP_DIR, exist_ok=True)
+
+
+class _Take:
+  """What one recording owns: its audio queue, its transcript segments and
+  its stop signal.
+
+  Takes overlap in normal use — the next press may land while the previous
+  take is still being finalized or pasted. When these lived only on the
+  writer (``self.audio_queue`` / ``self.transcribed_segments`` /
+  ``self.streaming``), a new take replaced them under the old take's worker:
+  the old transcript was dropped as "stale", or the old tail's reset wiped
+  the new take's thread handle and its text was never pasted. Each worker
+  and each stop_recording now hold their own take.
+  """
+
+  def __init__(self, gen):
+    self.gen = gen
+    self.audio_queue = queue.Queue()
+    self.segments = []
+    self.stopped = threading.Event()
+
+
+class _LegacyTake:
+  """A take view over the writer's own attributes, for workers driven
+  without start_recording (tests): stop = ``writer.streaming`` going False."""
+
+  def __init__(self, writer, gen):
+    self.gen = gen
+    self.audio_queue = writer.audio_queue
+    self.segments = writer.transcribed_segments
+    self.stopped = SimpleNamespace(is_set=lambda: not writer.streaming)
 
 
 # Opening punctuation a dictated text may start with, skipped to reach the
@@ -507,6 +539,13 @@ class AudioWriter:
     # (drop_all/idle/press_and_talk) clobbers the live session, orphaning its
     # streaming thread and leaving the indicator stuck on "processing".
     self._session_gen = 0
+    # The live take (see _Take); None until the first recording.
+    self._take = None
+    # Makes "is this session still current? then reset it" atomic against
+    # start_recording claiming a new session. A check followed by a reset is
+    # otherwise a window: a press landing between them had its thread handle
+    # wiped and its transcript never pasted (the 2026-12-15 freeze).
+    self._session_lock = threading.RLock()
     self.segment_duration = SEGMENT_DURATION  # Duration of segment in seconds
     self.overlap_duration = OVERLAP_DURATION  # Overlap in seconds
     self.mouse_hook = None
@@ -1135,6 +1174,30 @@ class AudioWriter:
     self.recording_timer = None
     self.mouse_hook = None
 
+  # Bare instances (tests build AudioWriter via __new__) share these defaults.
+  _take = None
+  _session_lock = threading.RLock()
+
+  def _finish_session(self, session_gen, status="idle"):
+    """End-of-take reset: status, drop_all, re-arm the hooks — only while
+    ``session_gen`` is still the live session. Returns whether it ran.
+
+    Held under _session_lock together with the check, so a press cannot slip
+    between "still current?" and the reset (start_recording claims its gen
+    under the same lock). Every end-of-take path goes through here.
+    """
+    with self._session_lock:
+      if session_gen is not None and session_gen != self._session_gen:
+        logger.info(
+            "Post-process reset skipped — a newer session is active "
+            f"(gen {session_gen} != {self._session_gen})."
+        )
+        return False
+      self.ui_bridge.safe_emit_status(status)
+      self.drop_all()
+      self.press_and_talk()
+      return True
+
   def _hwnd_is_own_process(self, hwnd) -> bool:
     """Return True if `hwnd` belongs to our own process (i.e. the user had an
     Omni Verte window focused when recording started).
@@ -1169,7 +1232,10 @@ class AudioWriter:
       self.ui_bridge.safe_emit_model_state(self._model_state, force=True)
       return
 
-    self.audio_queue = queue.Queue()  # Reset the queue
+    # The take's queue is created up front: the stream callback writes into
+    # self.audio_queue as soon as the stream starts below.
+    take = _Take(gen=None)
+    self.audio_queue = take.audio_queue
     # New session — clear any "skip paste" intent left over from a previous one.
     self._skip_next_paste = False
     # New session — the once-per-session API-error notification re-arms.
@@ -1229,27 +1295,39 @@ class AudioWriter:
 
       # Start streaming transcription. Bump the session gen first so this
       # session owns the shared state and any still-finishing tail of the
-      # previous one (its process_text) sees a newer gen and bows out.
-      self._session_gen += 1
-      self.streaming = True
-      self.transcription_thread = threading.Thread(
-          target=self.realtime_transcribe if realtime else self.streaming_transcribe,
-          args=(self._session_gen,),
-      )
-      self.transcription_thread.start()
+      # previous one (its process_text) sees a newer gen and bows out. Under
+      # _session_lock: that tail checks the gen and resets under the same
+      # lock, so it either finishes before this claim or sees the new gen —
+      # never wipes the handles assigned here.
+      with self._session_lock:
+        self._session_gen += 1
+        gen = self._session_gen
+        take.gen = gen
+        self._take = take
+        self.transcribed_segments = take.segments
+        self.streaming = True
+        self.transcription_thread = threading.Thread(
+            target=self.realtime_transcribe if realtime else self.streaming_transcribe,
+            args=(gen, take),
+        )
+        self.transcription_thread.start()
+
+        # Set a 10-minute (600 seconds) safety timer for auto-stop. Bound to
+        # this gen: a timer that outlives its take must not stop a later one.
+        self.recording_timer = threading.Timer(
+            600, lambda: self._safety_stop(gen)
+        )
+        self.recording_timer.daemon = True
+        self.recording_timer.start()
 
       # Flip the indicator to "recording" once the mic really delivers audio.
       # Off this thread: we may be inside the low-level keyboard hook, which
       # must return promptly.
       threading.Thread(
           target=self._announce_recording,
-          args=(self._session_gen, self._capture_live),
+          args=(gen, self._capture_live),
           daemon=True,
       ).start()
-
-      # Set a 10-minute (600 seconds) safety timer for auto-stop
-      self.recording_timer = threading.Timer(600, self.stop_recording)
-      self.recording_timer.start()
 
       logger.info("Recording started. Press the activation key/button again to stop recording.")
     except Exception as e:
@@ -1285,6 +1363,12 @@ class AudioWriter:
     self._capture_announced = True
     self.ui_bridge.safe_emit_status("recording")
 
+  def _safety_stop(self, gen):
+    """The 10-minute auto-stop, only for the take that armed it."""
+    if gen == self._session_gen and self.is_recording:
+      logger.info("Safety timer reached — stopping the recording")
+      self.stop_recording()
+
   def stop_recording(self):
     """
     Stops recording, halts streaming transcription, and initiates final processing.
@@ -1295,8 +1379,12 @@ class AudioWriter:
 
     # The session being stopped is the current one; capture its gen so the
     # deferred process_text() can tell whether a newer session started while it
-    # was busy and avoid clobbering it.
+    # was busy and avoid clobbering it. Its take likewise: a press during the
+    # waits below starts a new take, and this method must keep reading its own.
     session_gen = self._session_gen
+    take = self._take if self._take is not None else _LegacyTake(self, session_gen)
+    recording_timer = self.recording_timer
+    transcription_thread = self.transcription_thread
 
     logger.info("Stopping recording...")
 
@@ -1306,6 +1394,8 @@ class AudioWriter:
     # Set flags to signal threads to stop
     self.is_recording = False
     self.streaming = False  # Signal the transcription thread to stop
+    if isinstance(take, _Take):
+      take.stopped.set()
 
     # Stop audio stream IMMEDIATELY to prevent more data accumulation
     try:
@@ -1323,26 +1413,25 @@ class AudioWriter:
       self.mouse_hook = None
 
     # Wait for transcription thread with timeout (don't block indefinitely).
-    # Capture the handle into a local: a racing reset (a concurrent
-    # _deferred_stop / drop_all) can null self.transcription_thread mid-method,
-    # which previously turned the is_alive() check into an AttributeError. The
-    # local is reused for the no-data wait below so both reads see one object.
-    transcription_thread = self.transcription_thread
+    # The handle was captured at the top, before is_recording went False: from
+    # then on a new press may start a take and replace
+    # self.transcription_thread (or a racing reset may null it) — joining
+    # that one would wait on the NEXT recording.
     if transcription_thread:
       transcription_thread.join(timeout=TRANSCRIPTION_THREAD_TIMEOUT)
       if transcription_thread.is_alive():
         logger.warning("Transcription thread timeout - proceeding without waiting")
 
-    # Cancel the safety timer
-    if self.recording_timer:
-      self.recording_timer.cancel()
+    # Cancel the safety timer (this take's, captured above)
+    if recording_timer:
+      recording_timer.cancel()
 
     logger.info("Recording finished.")
 
     # Collect remaining audio data
     audio_frames = []
-    while not self.audio_queue.empty():
-      audio_frames.append(self.audio_queue.get())
+    while not take.audio_queue.empty():
+      audio_frames.append(take.audio_queue.get())
 
     # Handle case with no recorded data
     if len(audio_frames) == 0:
@@ -1353,28 +1442,24 @@ class AudioWriter:
       if transcription_thread and transcription_thread.is_alive():
         logger.info("Waiting for streaming transcription to complete...")
         transcription_thread.join(timeout=60.0)
-      # Use transcribed segments if available
-      if self.transcribed_segments:
+      # Use transcribed segments if available (this take's own list: a newer
+      # take started meanwhile has a list of its own).
+      segments = list(take.segments)
+      if segments:
         # Diagnostics: the full per-segment list makes segment-boundary
         # duplications (overlap re-transcribed in two consecutive segments)
         # reconstructable from the log.
-        logger.info(
-            f"Joining {len(self.transcribed_segments)} segment(s): "
-            f"{self.transcribed_segments!r}"
-        )
+        logger.info(f"Joining {len(segments)} segment(s): {segments!r}")
         # Dedup the re-transcribed audio-overlap at each segment seam (a raw
         # " ".join doubles whatever words landed on a 20s boundary — the classic
         # "…две недели. Две недели, и…" duplication).
-        final_transcript = _dedup_overlap_join(self.transcribed_segments)
+        final_transcript = _dedup_overlap_join(segments)
         self.process_text(final_transcript, session_gen=session_gen)
       else:
         # Nothing to paste — but we still must reset UI/state, otherwise the
         # indicator stays green and the user thinks the app froze.
         logger.info("Nothing to transcribe — resetting state.")
-        self.ui_bridge.safe_emit_status("idle")
-        self.drop_all()
-        self.press_and_talk()
-      self.transcribed_segments = []
+        self._finish_session(session_gen)
       return
 
     # Process recorded audio data
@@ -1394,9 +1479,7 @@ class AudioWriter:
       logger.error(f"Final transcription failed: {e}", exc_info=True)
       if session_gen == self._session_gen:
         self._notify_api_error("transcribe", e)
-        self.ui_bridge.safe_emit_status("error")
-        self.drop_all()
-        self.press_and_talk()
+      self._finish_session(session_gen, status="error")
 
   def _open_input_stream(self, device_index):
     """Open a mono int16 InputStream; fall back to default if device is gone."""
@@ -1539,19 +1622,25 @@ class AudioWriter:
 
     self.audio_queue.put(indata.copy())
 
-  def streaming_transcribe(self, session_gen=None):
+  def streaming_transcribe(self, session_gen=None, take=None):
     """
     Performs streaming transcription with overlapping audio segments.
     Each segment lasts 20 seconds with a 1-second overlap between segments.
     Processes audio in chunks to provide real-time feedback.
 
     ``session_gen`` is the session this thread belongs to. If a newer session
-    has started, this thread is stale — it stops appending to the shared
-    transcript and stops driving the status indicator, so it can't fight the
-    live session for the UI or pollute its segments.
+    has started, this thread is stale — it stops driving the status indicator
+    and notifications, so it can't fight the live session for the UI.
+
+    ``take`` is the recording this thread serves (see _Take): its audio queue,
+    its segment list, its stop signal. A stale thread keeps filling its own
+    take, which its own stop_recording reads; it never sees the live one.
     """
     def _current():
       return session_gen is None or session_gen == self._session_gen
+    if take is None:
+      take = _LegacyTake(self, session_gen)
+    audio_queue = take.audio_queue
     buffer = []  # Temporary audio data buffer
     frames_overlap = int(self.overlap_duration * self.fs)
     segment_start_time = time.time()
@@ -1560,13 +1649,13 @@ class AudioWriter:
 
     while True:
       try:
-        data = self.audio_queue.get(timeout=0.1)
+        data = audio_queue.get(timeout=0.1)
         buffer.append(data)
       except queue.Empty:
         pass
 
       elapsed = time.time() - segment_start_time
-      finalizing = not self.streaming
+      finalizing = take.stopped.is_set()
       # Process segment if enough time has elapsed or recording has stopped
       if elapsed >= self.segment_duration or (finalizing and buffer):
         # On finalize, drain ALL remaining queue data into the buffer up front,
@@ -1577,7 +1666,7 @@ class AudioWriter:
         if finalizing:
           try:
             while True:
-              buffer.append(self.audio_queue.get_nowait())
+              buffer.append(audio_queue.get_nowait())
           except queue.Empty:
             pass
 
@@ -1620,10 +1709,8 @@ class AudioWriter:
               logger.info(f"Segment #{segment_index} skipped (empty).")
             elif normalized in WHISPER_HALLUCINATIONS:
               logger.info(f"Segment #{segment_index} skipped (known hallucination: {stripped!r}).")
-            elif not _current():
-              logger.info(f"Segment #{segment_index} dropped (stale session — newer recording started).")
             else:
-              self.transcribed_segments.append(segment_text)
+              take.segments.append(segment_text)
           except Exception as e:
             logger.error(f"Error transcribing segment: {e}")
             # Words were lost — tell the user why (quota/key/network), once
@@ -1656,12 +1743,12 @@ class AudioWriter:
         else:
           self.ui_bridge.safe_emit_status("processing")
 
-      if not self.streaming and self.audio_queue.empty() and not buffer:
+      if take.stopped.is_set() and audio_queue.empty() and not buffer:
         break
 
     logger.info("Streaming transcription completed.")
 
-  def realtime_transcribe(self, session_gen=None):
+  def realtime_transcribe(self, session_gen=None, take=None):
     """Quick-hotkey counterpart of streaming_transcribe: stream PCM to the
     quick engine (Gemini Live or ElevenLabs Scribe v2 Realtime, see
     _pick_quick_engine) while the user speaks.
@@ -1676,6 +1763,8 @@ class AudioWriter:
     """
     def _current():
       return session_gen is None or session_gen == self._session_gen
+    if take is None:
+      take = _LegacyTake(self, session_gen)
 
     # Captured now: a newer recording may re-pick _quick_engine before this
     # session's failure is handled below.
@@ -1685,9 +1774,9 @@ class AudioWriter:
     frames = []
     while True:
       try:
-        data = self.audio_queue.get(timeout=0.05)
+        data = take.audio_queue.get(timeout=0.05)
       except queue.Empty:
-        if not self.streaming and self.audio_queue.empty():
+        if take.stopped.is_set() and take.audio_queue.empty():
           break
         continue
       frames.append(data)
@@ -1716,10 +1805,10 @@ class AudioWriter:
     text = self._scrub_glossary_echo(text or "")
     if not text.strip():
       logger.info("Realtime session produced no text.")
-    elif not _current():
-      logger.info("Realtime transcript dropped (stale session — newer recording started).")
     else:
-      self.transcribed_segments.append(text)
+      # Into this take's own list, even if a newer take started meanwhile:
+      # this take's stop_recording is waiting for it and will paste it.
+      take.segments.append(text)
     logger.info("Realtime transcription completed.")
 
   def _pick_quick_engine(self):
@@ -2307,19 +2396,17 @@ Text to process:
 
     # Finalize the session state only if we still own it. If a newer recording
     # started while we were processing, it owns is_recording / streaming /
-    # transcription_thread / the indicator — leave all of it alone.
-    if not _current():
-      logger.info(
-          "Post-process reset skipped — a newer session is active "
-          f"(gen {session_gen} != {self._session_gen})."
-      )
-      return
-
-    self.ui_bridge.safe_emit_status("idle")
-    logger.debug("Resetting system state")
+    # transcription_thread / the indicator — leave all of it alone. The settle
+    # delay comes BEFORE the ownership check: it used to sit between check and
+    # reset, and a press inside those 300 ms had its live take wiped. The
+    # indicator still goes idle at once (as before); a press during the delay
+    # flips it back to "recording" on its own first frame.
+    with self._session_lock:  # never lands after a new take's "recording"
+      if _current():
+        self.ui_bridge.safe_emit_status("idle")
     time.sleep(0.3)  # Small delay to let the activation button event settle
-    self.drop_all()
-    self.press_and_talk()
+    logger.debug("Resetting system state")
+    self._finish_session(session_gen)
 
   def toggle_recording(self):
     """Toggle the recording state.

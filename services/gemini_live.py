@@ -33,6 +33,7 @@ import time
 import websocket
 
 from services.gemini_transcribe import MAX_VOCABULARY_TERMS, GeminiApiError
+from services.ws_util import bound_sends
 
 logger = logging.getLogger(__name__)
 
@@ -371,6 +372,7 @@ class LiveSession:
                                                      kind="network"))
                     return
             self._ws.settimeout(None)
+            bound_sends(self._ws)  # receives wait forever, sends must not
             while True:
                 try:
                     opcode, data = self._ws.recv_data(control_frame=True)
