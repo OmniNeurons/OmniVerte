@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.1.43] - 2026-12-20
+
+### Fixed
+- Clicking the OmniVerte button pinned to the taskbar (or the Start-menu
+  shortcut) now opens the app window when the app is running in the tray.
+  Before, the click did nothing after you closed the window, and you had to
+  double-click the tray icon to get it back.
+
 ## [1.1.42] - 2026-12-15
 
 ### Fixed
