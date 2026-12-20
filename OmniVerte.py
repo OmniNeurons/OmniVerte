@@ -160,8 +160,11 @@ def run_settings_dialog():
   return run_onboarding(config, is_initial=not config.onboarding_done())
 
 
-def main():
-  """Main application: Qt event loop with tray + main window + hooks."""
+def main(show_event=None):
+  """Main application: Qt event loop with tray + main window + hooks.
+
+  `show_event` is the handle from single_instance.create_show_event(): a later
+  launch of the exe sets it, and the main window comes up."""
   import i18n
   from services.config_store import Config
 
@@ -307,6 +310,12 @@ def main():
     # Tray menu → main window. Connected via Qt signal so the show happens on
     # the GUI thread even though tray callbacks run on the pystray thread.
     ui_bridge.show_window_requested.connect(main_window.show_and_focus)
+
+    # A second launch of the exe (pinned taskbar button, Start-menu shortcut)
+    # → the same path as the tray's "Show window". The listener thread only
+    # emits; the queued connection does the show on the GUI thread.
+    from services import single_instance
+    single_instance.start_show_listener(show_event, ui_bridge.show_window_requested.emit)
 
     # Tray / main-window gear → settings, opened IN-PROCESS in this same Qt
     # event loop. The old design spawned `OmniVerte --settings` as a
@@ -645,14 +654,27 @@ if __name__ == '__main__':
     saved = run_settings_dialog()
     sys.exit(0 if saved else 1)
 
+  from services import single_instance
+
   # Single-instance check via Windows Mutex.
   mutex = CreateMutex(None, False, MUTEX_NAME)
   last_error = GetLastError()
   if last_error == 183:  # ERROR_ALREADY_EXISTS
-    logger.info("Application is already running. Exiting.")
+    # A second launch (pinned taskbar button, shortcut) — ask the running copy
+    # to show its window, the way tray messengers do, instead of exiting mute.
+    shown = single_instance.signal_running_instance()
+    logger.info(
+        "Application is already running — "
+        + ("asked it to show its window." if shown else "could not reach it.")
+        + " Exiting."
+    )
     sys.exit(0)
 
+  # Created before the slow startup so a launch arriving meanwhile is not lost:
+  # the event stays set until main() starts listening.
+  _show_event = single_instance.create_show_event()
+
   try:
-    main()
+    main(show_event=_show_event)
   finally:
     CloseHandle(mutex)
